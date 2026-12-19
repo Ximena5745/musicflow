@@ -71,6 +71,10 @@ const carousel = (tracks: Track[]): string => {
   const k = reg(tracks);
   return `<div class="carousel">${tracks.map((t, i) => `<div class="card" data-a="play" data-list="${k}" data-i="${i}">${cover(t, '')}<b>${esc(t.title)}</b><span>${esc(t.artist)}</span></div>`).join('')}</div>`;
 };
+const rankCarousel = (tracks: Track[]): string => {
+  const k = reg(tracks);
+  return `<div class="carousel">${tracks.map((t, i) => `<div class="card rankc" data-a="play" data-list="${k}" data-i="${i}">${cover(t, '')}<span class="rk">${String(i + 1).padStart(2, '0')}</span><b>${esc(t.title)}</b><span>${esc(t.artist)}</span></div>`).join('')}</div>`;
+};
 const skeleton = (n = 5) => Array.from({ length: n }, () => '<div class="skel"></div>').join('');
 const playBtns = (key: string) => `<div class="btns"><button class="btn" data-a="play-all" data-list="${key}">${I.play} Reproducir</button><button class="btn ghost" data-a="shuffle-all" data-list="${key}">${I.shuffle} Aleatorio</button></div>`;
 const empty = (msg: string) => `<div class="empty">${msg}</div>`;
@@ -93,7 +97,7 @@ const rootOf = (v: View): string =>
 
 function renderNav(): void {
   const items: [string, string, string][] = [['home', 'Inicio', I.home], ['search', 'Buscar', I.search], ['library', 'Biblioteca', I.library], ['downloads', 'Descargas', I.download], ['settings', 'Ajustes', I.settings]];
-  $('nav').innerHTML = items.map(([k, l, ic]) => `<button data-a="nav" data-v="${k}" class="${rootOf(view) === k ? 'on' : ''}">${ic}<span>${l}</span></button>`).join('');
+  $('nav').innerHTML = items.map(([k, l, ic]) => `<button data-a="nav" data-v="${k}" aria-label="${l}" class="${rootOf(view) === k ? 'on' : ''}">${ic}</button>`).join('');
 }
 
 function render(): void {
@@ -102,7 +106,7 @@ function render(): void {
   const el = $('view');
   const offline = !navigator.onLine ? `<div class="banner">Sin conexión: solo se pueden reproducir las pistas descargadas y tus archivos.</div>` : '';
   switch (view.name) {
-    case 'home': el.innerHTML = offline + `<h1>Music<em>Flow</em></h1><div id="home"></div>`; void loadHome(my); break;
+    case 'home': el.innerHTML = offline + `<div id="home"></div>`; void loadHome(my); break;
     case 'search': el.innerHTML = offline + searchShell(); bindSearch(); void runSearch(my, false); break;
     case 'library': el.innerHTML = libraryHtml(view.tab); break;
     case 'playlist': el.innerHTML = playlistHtml(view.id); break;
@@ -122,13 +126,23 @@ async function loadHome(my: number): Promise<void> {
   const recent = recentTracks(12);
   const genresHtml = `<h2 class="sec">Géneros</h2><div class="tiles">${GENRES.map((g) => `<button class="tile" style="--h:${hue(g.key)}" data-a="genre" data-key="${g.key}">${esc(g.label)}</button>`).join('')}</div>`;
   const moodsHtml = `<h2 class="sec">Para cada momento</h2><div class="carousel chips">${MOODS.map((m) => `<button class="chip" data-a="mood" data-key="${m.key}">${esc(m.label)}</button>`).join('')}</div>`;
-  const base = recent.length ? `<h2 class="sec">Continuar escuchando</h2>${carousel(recent)}` : '';
-  host.innerHTML = base + `<h2 class="sec">Tendencias de la semana</h2><div id="trend">${skeleton(3)}</div><div id="foryou"></div>` + moodsHtml + genresHtml;
+  const now = new Date(), hr = now.getHours();
+  const greet = hr < 6 ? 'Buenas noches' : hr < 12 ? 'Buenos días' : hr < 19 ? 'Buenas tardes' : 'Buenas noches';
+  const stamp = now.toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '') + ' · ' + now.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
+  const heroT = player.current ?? recent[0];
+  const hk = reg(recent);
+  const hero = heroT
+    ? `<div class="hero" data-a="${player.current ? 'open-full' : 'play'}" data-list="${hk}" data-i="0">${cover(heroT, '')}<div class="rm"><span class="mono">${player.current ? 'Continuar' : 'Última escucha'}</span><b>${esc(heroT.title)}</b><span>${esc(heroT.artist)}</span></div><div class="pl">${I.play}</div></div>`
+    : `<div class="hero" data-a="nav" data-v="search"><div class="rm"><span class="mono">Empieza aquí</span><b>Busca tu primera canción</b><span>Audius, Jamendo y tus archivos</span></div><div class="pl">${I.search}</div></div>`;
+  const bento = `<div class="bento"><button class="tile2" data-a="nav" data-v="library">${I.heart}<span><b>Favoritas</b><br><span class="mono">${state.favs.size} ${state.favs.size === 1 ? "pista" : "pistas"}</span></span></button>
+    <button class="tile2 v" data-a="nav" data-v="downloads">${I.download}<span><b>Sin conexión</b><br><span class="mono">${fmtBytes(usedBytes())}</span></span></button></div>`;
+  host.innerHTML = `<div class="mono">${esc(stamp)}</div><h1 class="hello">${greet},<br><span class="hl">¿qué suena hoy?</span></h1>` + hero + bento + moodsHtml +
+    `<h2 class="sec">Tendencias de la semana</h2><div id="trend">${skeleton(3)}</div><div id="foryou"></div>` + genresHtml;
   if (!navigator.onLine) { $('trend').innerHTML = empty('Conéctate para ver tendencias. Tus descargas están en la pestaña Descargas.'); return; }
   const [tr, fy] = await Promise.allSettled([trending(state.settings), forYou()]);
   if (my !== vt) return;
   const tl = tr.status === 'fulfilled' ? tr.value : [];
-  $('trend').innerHTML = tl.length ? carousel(tl) : empty('No se pudieron cargar las tendencias.');
+  $('trend').innerHTML = tl.length ? rankCarousel(tl.slice(0, 12)) : empty('No se pudieron cargar las tendencias.');
   if (fy.status === 'fulfilled' && fy.value.tracks.length) {
     $('foryou').innerHTML = `<h2 class="sec">Para ti · ${esc(fy.value.label)}</h2>${carousel(fy.value.tracks)}`;
   }
@@ -367,21 +381,60 @@ function renderMini(): void {
   updateTime();
 }
 
+const WAVE_N = 48;
+let waveOn = -1;
+let seekFrac = 0;
+const tints = new Map<string, string>();
+
+function waveBars(id: string): string {
+  const sd = hue(id);
+  return Array.from({ length: WAVE_N }, (_, i) => `<span style="height:${Math.round(10 + Math.abs(Math.sin(i * 0.7 + sd)) * 18 + Math.abs(Math.cos(i * 1.9 + sd)) * 14)}px"></span>`).join('');
+}
+function paintWave(n: number): void {
+  const w = document.getElementById('wave'); if (!w || n === waveOn) return;
+  waveOn = n;
+  Array.from(w.children).forEach((c, i) => c.classList.toggle('on', i < n));
+}
+
+/** Color dinámico: el fondo del reproductor toma el tono dominante de la portada. */
+async function applyTint(t: Track): Promise<void> {
+  const f = $('full');
+  const fallback = `hsl(${hue(t.title + t.artist)} 55% 22%)`;
+  f.style.setProperty('--tint', tints.get(t.id) ?? fallback);
+  if (!t.cover || tints.has(t.id)) return;
+  try {
+    const img = new Image(); img.crossOrigin = 'anonymous'; img.src = t.cover; await img.decode();
+    const c = document.createElement('canvas'); c.width = c.height = 8;
+    const x = c.getContext('2d')!; x.drawImage(img, 0, 0, 8, 8);
+    const d = x.getImageData(0, 0, 8, 8).data;
+    let best = [40, 30, 90], bs = -1;
+    for (let i = 0; i < d.length; i += 4) {
+      const sat = Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]);
+      if (sat > bs) { bs = sat; best = [d[i], d[i + 1], d[i + 2]]; }
+    }
+    const col = `rgb(${best.map((v) => Math.round(v * 0.42)).join(',')})`;
+    tints.set(t.id, col);
+    if (player.current?.id === t.id) f.style.setProperty('--tint', col);
+  } catch { tints.set(t.id, fallback); }
+}
+
 function renderFull(): void {
   const t = player.current, f = $('full');
   if (!t) { f.innerHTML = ''; return; }
   const q = player.q, badge = dlBadge(t.id);
-  f.innerHTML = `<div class="fp-head"><button class="ib" data-a="close-full" aria-label="Cerrar">${I.down}</button><span class="small">${player.loading ? 'Cargando…' : 'Reproduciendo'}</span><button class="ib" data-a="more-current" aria-label="Más">${I.more}</button></div>
+  void applyTint(t);
+  waveOn = -1;
+  f.innerHTML = `<div class="fp-head"><button class="ib" data-a="close-full" aria-label="Cerrar">${I.down}</button><span class="mono">${player.loading ? 'Cargando…' : 'Reproduciendo'}</span><button class="ib" data-a="more-current" aria-label="Más">${I.more}</button></div>
     <div class="fp-cover">${cover(t, '')}</div>
-    <div class="fp-meta"><div><h2>${esc(t.title)}</h2><p>${esc(t.artist)}${badge ? ` · <span class="dlb" style="display:inline-flex">${badge}</span>` : ''}</p></div><button class="ib" data-a="fav" data-id="${esc(t.id)}" aria-label="Favorito">${state.favs.has(t.id) ? I.heartOn : I.heart}</button></div>
-    <input type="range" id="seek" min="0" max="${Math.max(1, Math.floor(player.duration))}" step="1" value="0" aria-label="Progreso">
+    <div class="fp-meta"><div><h2>${esc(t.title)}</h2><p>${esc(t.artist)}${badge ? ` · <span class="dlb" style="display:inline-flex">${badge}</span>` : ''}</p></div><button class="ib on" data-a="fav" data-id="${esc(t.id)}" aria-label="Favorito">${state.favs.has(t.id) ? I.heartOn : I.heart}</button></div>
+    <div id="wave" class="wave" role="slider" aria-label="Progreso" tabindex="0">${waveBars(t.id)}</div>
     <div class="times"><span id="tcur">0:00</span><span id="tdur">${fmtTime(player.duration)}</span></div>
     <div class="ctrls"><button class="ib${q.shuffle ? ' on' : ''}" data-a="shuffle" aria-label="Aleatorio">${I.shuffle}</button><button class="ib" data-a="prev" aria-label="Anterior">${I.prev}</button>
       <button class="play" data-a="toggle" aria-label="Reproducir/Pausar">${player.playing ? I.pause : I.play}</button><button class="ib" data-a="next" aria-label="Siguiente">${I.next}</button>
       <button class="ib${q.repeat !== 'off' ? ' on' : ''}${q.repeat === 'one' ? ' rep1' : ''}" data-a="repeat" aria-label="Repetir">${I.repeat}</button></div>
     <div class="fp-row"><button class="chip" data-a="back15">−15s</button><input type="range" id="vol" min="0" max="1" step="0.01" value="${state.settings.volume}" aria-label="Volumen"><button class="chip" data-a="fwd30">+30s</button></div>
-    <div class="btns" style="justify-content:space-around"><button class="chip${queueOpen ? ' on' : ''}" data-a="queue-toggle">${I.queue} Cola (${q.items.length})</button><button class="chip" data-a="sound">${I.moon} Sonido / Dormir</button>
-      ${canDownload(t).ok && state.downloads.get(t.id)?.status !== 'done' ? `<button class="chip" data-a="s-dl" data-id="${esc(t.id)}">${I.download} Descargar</button>` : ''}</div>
+    <div class="btns" style="justify-content:center"><button class="chip${queueOpen ? ' on' : ''}" data-a="queue-toggle">Cola · ${q.items.length}</button><button class="chip" data-a="sound">Ecualizador</button><button class="chip" data-a="sound">Dormir</button>
+      ${canDownload(t).ok && state.downloads.get(t.id)?.status !== 'done' ? `<button class="chip" data-a="s-dl" data-id="${esc(t.id)}">Descargar</button>` : ''}</div>
     ${queueOpen ? `<div class="qlist">${q.items.map((x, i) => `<div class="row${i === q.index ? ' cur' : ''}" data-a="q-jump" data-i="${i}"><span class="q-i">${i + 1}</span>${cover(x, 'rc')}<div class="rm"><b>${esc(x.title)}</b><span>${esc(x.artist)}</span></div>
       <button class="ib" data-a="q-up" data-i="${i}" aria-label="Subir">${I.up}</button><button class="ib" data-a="q-down" data-i="${i}" aria-label="Bajar">${I.down}</button><button class="ib" data-a="q-rm" data-i="${i}" aria-label="Quitar">${I.close}</button></div>`).join('')}</div>` : ''}`;
   updateTime();
@@ -390,11 +443,19 @@ function renderFull(): void {
 function updateTime(): void {
   const d = player.duration, p = player.position;
   const prog = document.getElementById('mprog'); if (prog) prog.style.width = d ? `${(p / d) * 100}%` : '0';
-  const seek = document.getElementById('seek') as HTMLInputElement | null;
-  if (seek && !seeking) { seek.max = String(Math.max(1, Math.floor(d))); seek.value = String(Math.floor(p)); }
+  if (!seeking) paintWave(d ? Math.round((p / d) * WAVE_N) : 0);
   const c = document.getElementById('tcur'), e = document.getElementById('tdur');
   if (c && !seeking) c.textContent = fmtTime(p);
   if (e) e.textContent = fmtTime(d);
+}
+
+function waveSeek(e: PointerEvent, commit: boolean): void {
+  const w = document.getElementById('wave'); if (!w) return;
+  const r = w.getBoundingClientRect();
+  seekFrac = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+  paintWave(Math.round(seekFrac * WAVE_N));
+  const c = document.getElementById('tcur'); if (c) c.textContent = fmtTime(seekFrac * player.duration);
+  if (commit) { player.seek(seekFrac * player.duration); seeking = false; }
 }
 
 // ---------- acciones ----------
@@ -473,7 +534,6 @@ async function onChange(e: Event): Promise<void> {
   if (ac) { if (ac === 'src') sf.source = el.value; if (ac === 'genre') sf.genre = el.value; if (ac === 'year') sf.year = el.value; renderResults(); return; }
   if (el.id === 'imp') { const n = await importFiles((el as HTMLInputElement).files!); toast(n ? `${n} archivo(s) importados` : 'No se encontró audio válido'); return; }
   if (el.id === 'impbk') { await importBackup((el as HTMLInputElement).files?.[0]); return; }
-  if (el.id === 'seek') { player.seek(Number(el.value)); seeking = false; return; }
   if (el.dataset.eq != null) return; // se maneja en 'input'
   const key = el.dataset.set; if (!key) return;
   const v = el.type === 'checkbox' ? (el as HTMLInputElement).checked : el.type === 'range' ? Number(el.value) : el.value;
@@ -485,7 +545,6 @@ async function onChange(e: Event): Promise<void> {
 
 function onInput(e: Event): void {
   const el = e.target as HTMLInputElement;
-  if (el.id === 'seek') { seeking = true; const c = document.getElementById('tcur'); if (c) c.textContent = fmtTime(Number(el.value)); return; }
   if (el.id === 'vol') { player.setVolume(Number(el.value)); void saveSettings({ volume: Number(el.value) }); return; }
   if (el.dataset.eq != null) {
     const g = [...state.settings.eqGains]; g[Number(el.dataset.eq)] = Number(el.value);
@@ -532,6 +591,9 @@ export function startApp(): void {
   document.addEventListener('click', (e) => { if ((e.target as HTMLElement).id === 'sheet') closeSheet(); else void onClick(e); });
   document.addEventListener('change', (e) => void onChange(e));
   document.addEventListener('input', onInput);
+  document.addEventListener('pointerdown', (e) => { if ((e.target as HTMLElement).closest('#wave')) { seeking = true; waveSeek(e, false); } });
+  document.addEventListener('pointermove', (e) => { if (seeking) waveSeek(e, false); });
+  document.addEventListener('pointerup', (e) => { if (seeking) waveSeek(e, true); });
 
   player.onQueueEnd = async () => {
     const c = player.current; if (!c) return [];
