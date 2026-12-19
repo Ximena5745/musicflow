@@ -29,6 +29,7 @@
   "fullScopeUrl": "https://ximena5745.github.io/musicflow/",
   "minSdkVersion": 24,
   "orientation": "portrait",
+  "splashScreenFadeOutDuration": 300,
   "signingKey": { "path": "./android.keystore", "alias": "musicflow" },
   "retainedBundles": []
 }
