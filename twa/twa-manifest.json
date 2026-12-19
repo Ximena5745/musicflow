@@ -27,7 +27,7 @@
   "isChromeOSOnly": false,
   "isMetaQuest": false,
   "fullScopeUrl": "https://ximena5745.github.io/musicflow/",
-  "minSdkVersion": 21,
+  "minSdkVersion": 24,
   "orientation": "portrait",
   "signingKey": { "path": "./android.keystore", "alias": "musicflow" },
   "retainedBundles": []

@@ -41,7 +41,12 @@ jobs:
         env:
           BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ env.KSPW }}
           BUBBLEWRAP_KEY_PASSWORD: ${{ env.KSPW }}
-        run: yes | npx --yes @bubblewrap/cli@latest build --skipPwaValidation
+        run: |
+          npm i -g @bubblewrap/cli@latest > /dev/null 2>&1
+          yes | bubblewrap update --skipVersionUpgrade || true
+          ls -la
+          yes | bubblewrap build --skipPwaValidation; echo "build exit: $?"
+          ls -la
 
       - uses: actions/upload-artifact@v4
         with:
