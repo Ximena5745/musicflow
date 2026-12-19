@@ -44,7 +44,7 @@ jobs:
         run: |
           npm i -g @bubblewrap/cli@latest > /dev/null 2>&1
           yes | bubblewrap update --skipVersionUpgrade || true
-          ls -la
+          sed -n 36,50p app/build.gradle
           yes | bubblewrap build --skipPwaValidation; echo "build exit: $?"
           ls -la
 
