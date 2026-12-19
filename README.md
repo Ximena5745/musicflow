@@ -1,66 +1,40 @@
-# MusicFlow (uso personal)
+# MusicFlow
 
-Reproductor de música **personal**: sin login, sin pagos, sin servidor. Todo (favoritos, playlists, historial,
-descargas) se guarda **solo en tu dispositivo** (IndexedDB). Es una PWA: se instala en Android/iPhone desde el
-navegador y funciona sin conexión para lo descargado.
+Reproductor de música **personal** (sin cuentas, sin pagos, sin servidor). PWA instalable y APK de Android.
+Todo se guarda en tu dispositivo; el catálogo viene de **Audius** (streaming) y **Jamendo** (Creative Commons), y puedes importar tus propios archivos.
 
-## Qué hace (verificado en navegador)
-| Función | Estado |
+| | |
 |---|---|
-| Búsqueda en vivo, historial, filtros (fuente/género/año), artistas/álbumes, "¿quisiste decir?", voz | ✅ |
-| Catálogo **Audius** (streaming, sin clave) y **Jamendo** (Creative Commons, necesita `client_id` gratis) | ✅ Audius probado · ⚠️ Jamendo sin probar (requiere tu client_id) |
-| Reproductor: play/pausa, anterior/siguiente, ±15/30 s, aleatorio, repetir, volumen, cola editable | ✅ |
-| Segundo plano, pantalla de bloqueo y botones Bluetooth (Media Session) | ✅ en Android/Chrome · ⚠️ limitado en iOS |
-| Ecualizador 5 bandas, temporizador para dormir, fundido entre canciones, continuar al terminar la cola | ✅ |
-| Reanuda donde lo dejaste tras cerrar la app | ✅ |
-| Descargas offline reales (progreso, pausa/reanudar por `Range`, solo Wi-Fi*, espacio usado, borrar) | ✅ probado con archivo real |
-| Importar tus propios archivos de audio (mp3, m4a, ogg, flac…) | ✅ |
-| Favoritos, playlists, recientes, más escuchadas, "Para ti" (según tu historial) | ✅ |
-| Copia de seguridad exportar/importar (JSON) | ✅ |
+| App | https://ximena5745.github.io/musicflow/ |
+| APK Android | [`apk/MusicFlow-1.0.0.apk`](apk/MusicFlow-1.0.0.apk) · [descarga directa](https://github.com/Ximena5745/musicflow/raw/main/apk/MusicFlow-1.0.0.apk) |
 
-\* "Solo Wi-Fi" depende de que el navegador exponga `navigator.connection.type` (Chrome Android sí; iOS no).
+## Qué hace
+- Búsqueda en vivo con filtros, historial, corrección ortográfica y voz.
+- Reproductor con cola editable, aleatorio, repetir, ecualizador de 5 bandas, temporizador para dormir, fundido y controles en pantalla de bloqueo.
+- Descargas offline reales (progreso, pausa/reanudación, espacio usado) solo de música cuya licencia lo permite, e importación de archivos propios.
+- Favoritos, playlists, recientes, más escuchadas, recomendaciones locales "Para ti".
+- Copia de seguridad en JSON, tema oscuro/claro, diseño "Pulse".
 
-## Reglas legales (importante)
-- **Audius**: solo streaming. La app **no** descarga de Audius aunque la pista figure como descargable.
-- **Jamendo**: se descarga únicamente si la pista trae `audiodownload_allowed` (licencia CC).
-- No se extrae audio de Spotify/YouTube/Deezer ni se evade ninguna protección.
-- Tus propios archivos locales siempre se pueden importar.
+## Documentación
 
-## Ejecutar
+| Documento | Contenido |
+|---|---|
+| [01 · Arquitectura](docs/01-ARQUITECTURA.md) | Módulos, datos, proveedores, reproductor, descargas, PWA, privacidad |
+| [02 · Guía de uso](docs/02-GUIA-DE-USO.md) | Instalación, pantallas, música sin conexión, Jamendo, copias |
+| [03 · Desarrollo y despliegue](docs/03-DESARROLLO-Y-DESPLIEGUE.md) | Comandos, pruebas, GitHub Pages, APK, firma, problemas frecuentes |
+| [04 · Estado y alcance](docs/04-ESTADO-Y-ALCANCE.md) | Qué se entregó frente a lo pedido, decisiones, límites, próximos pasos |
+| [05 · Diseño](docs/05-DISENO.md) | Sistema visual y propuestas alternativas |
+
+## Inicio rápido
 ```powershell
 npm install
-npm run dev        # http://localhost:5173
-npm test           # tests de cola, búsqueda, utilidades
-npm run build      # genera dist/
+npm run dev      # http://localhost:5173
+npm test
+npm run build
 ```
 
-## Instalar en el teléfono
-Las PWA exigen **HTTPS** (salvo `localhost`). Opciones gratuitas:
-1. Sube la carpeta `dist/` a **Cloudflare Pages**, **Netlify Drop** o **GitHub Pages**.
-2. Abre la URL en Chrome (Android) → menú ⋮ → *Instalar aplicación*. En iPhone: Safari → Compartir → *Añadir a pantalla de inicio*.
+## Reglas de contenido
+Audius solo por streaming. Jamendo solo se descarga si la pista lo permite. No se extrae audio de plataformas comerciales ni se evaden protecciones.
 
-## Activar Jamendo (opcional, gratis)
-1. Crea una app en <https://devportal.jamendo.com> y copia el `client_id`.
-2. Pégalo en *Ajustes → Catálogo Jamendo*. Se activan búsqueda, tendencias por género y descargas CC.
-
-## APK de Android (opcional)
-La PWA ya se instala como app. Para un `.apk` real hace falta Java + Android SDK (no instalados aquí):
-`npx @bubblewrap/cli init --manifest https://TU-URL/manifest.webmanifest` y `bubblewrap build`
-(requiere la app publicada en HTTPS), o `Capacitor` si prefieres empaquetar `dist/` localmente.
-
-## Estructura
-```
-src/queue.ts      cola (aleatorio/repetir/editar) — lógica pura, con tests
-src/player.ts     <audio> + MediaSession + EQ + temporizador + persistencia
-src/providers.ts  Audius / Jamendo, búsqueda unificada y géneros
-src/downloads.ts  descargas con progreso y reanudación
-src/local.ts      importar archivos propios
-src/store.ts      favoritos, playlists, historial, ajustes (IndexedDB)
-src/app.ts        interfaz (Inicio, Buscar, Biblioteca, Descargas, Ajustes, reproductor)
-```
-
-## Límites conocidos
-- Sin normalización de volumen ni *gapless* real (hay fundido configurable).
-- iOS: el audio en segundo plano de las PWA es menos fiable que en Android.
-- Audius depende de su red pública de nodos; si falla, se muestra el error y se sigue con lo descargado.
-- Si el servidor de descarga de Jamendo no enviara cabeceras CORS, la descarga mostrará "Error (red o CORS)".
+## Estado
+Probado en navegador (búsqueda, reproducción, descargas, reanudación, ecualizador). Sin verificar en teléfono: audio con pantalla bloqueada, Bluetooth, pantalla completa del APK y Jamendo. Detalle en [04 · Estado y alcance](docs/04-ESTADO-Y-ALCANCE.md).
